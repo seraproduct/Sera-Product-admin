@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Telegram Notification System — Sera Product</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              primary: '#FF6A00',
+              secondary: '#FF8A00',
+              bg: '#FFF7F1',
+              dark: '#171717',
+              soft: '#FFE8D6',
+              border: '#F3D8C5'
+            }
+          },
+          fontFamily: {
+            sans: ['"Hind Siliguri"', '"Inter"', 'system-ui', '-apple-system', 'sans-serif'],
+            inter: ['"Inter"', 'system-ui', 'sans-serif']
+          },
+          boxShadow: {
+            card: '0 10px 30px -10px rgba(23, 23, 23, 0.08), 0 4px 12px -4px rgba(255, 106, 0, 0.06)',
+            brand: '0 8px 20px -6px rgba(255, 106, 0, 0.4)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #FFF7F1;
+      color: #171717;
+      font-family: 'Hind Siliguri', 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    .skeleton {
+      background: linear-gradient(90deg, #f3e8df 25%, #faeFE7 50%, #f3e8df 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite linear;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-in {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+    .toast-enter {
+      animation: fadeSlideUp 0.22s ease-out forwards;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#FFF7F1] text-[#171717] flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2.5 max-w-[calc(100vw-2rem)] sm:max-w-sm pointer-events-none" aria-live="polite"></div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="delete-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-red-100 p-6 animate-in">
+      <div class="flex items-start gap-4">
+        <div class="w-11 h-11 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center shrink-0 text-red-600">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+          </svg>
+        </div>
+        <div class="min-w-0 flex-1">
+          <h3 id="delete-modal-title" class="text-lg font-bold text-[#171717] leading-snug">
+            আপনি কি নিশ্চিত যে Telegram Notification Configuration Delete করতে চান?
+          </h3>
+          <p class="mt-2 text-sm text-neutral-600 leading-relaxed">
+            এটি Delete করলে Sera Product-এর গুরুত্বপূর্ণ কার্যক্রমের Telegram Notification বন্ধ হয়ে যাবে।
+          </p>
+          <p class="mt-1.5 text-xs text-neutral-500">
+            শুধুমাত্র <span class="font-mono font-medium text-neutral-700">TELEGRAM_BOT_TOKEN</span> এবং <span class="font-mono font-medium text-neutral-700">TELEGRAM_CHAT_ID</span> মুছে ফেলা হবে; ডকুমেন্টের অন্যান্য তথ্য অপরিবর্তিত থাকবে।
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5">
+        <button id="modal-cancel-btn" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-neutral-200 bg-white text-sm font-semibold text-neutral-700 hover:bg-neutral-50 transition cursor-pointer">
+          Cancel
+        </button>
+        <button id="modal-confirm-delete-btn" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-sm font-semibold text-white hover:bg-red-700 transition shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+          <span id="modal-delete-spinner" class="hidden w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+          <span id="modal-delete-label">Confirm Delete</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Config Notice Banner (Shown only if placeholder config is detected) -->
+  <div id="config-warning-banner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-xs sm:text-sm text-amber-900">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2 min-w-0">
+        <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+        </svg>
+        <span class="truncate sm:whitespace-normal">
+          Firebase Configuration এখনো সেট করা হয়নি। কোডের <code class="font-mono bg-amber-100 px-1 py-0.5 rounded">FIREBASE_CONFIG</code> সেকশনে আপনার Sera Product Firebase প্রজেক্টের তথ্য বসান।
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATE 1 & 2: Checking Authentication / Checking User Role (Full-Screen Skeleton) -->
+  <section id="view-auth-loading" class="flex-1 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-card border border-[#F3D8C5] p-6 sm:p-8">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-11 h-11 rounded-xl skeleton shrink-0"></div>
+        <div class="flex-1 space-y-2">
+          <div class="h-4 w-44 rounded-md skeleton"></div>
+          <div class="h-3 w-28 rounded-md skeleton"></div>
+        </div>
+      </div>
+      <div class="space-y-4">
+        <div class="h-11 w-full rounded-xl skeleton"></div>
+        <div class="h-11 w-full rounded-xl skeleton"></div>
+        <div class="h-11 w-full rounded-xl skeleton"></div>
+      </div>
+      <div class="mt-6 flex items-center justify-center gap-2.5 text-sm font-medium text-neutral-600">
+        <span class="w-4 h-4 border-2 border-[#FF6A00]/30 border-t-[#FF6A00] rounded-full animate-spin"></span>
+        <span id="auth-loading-text">Checking Authentication...</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATE: Login View -->
+  <section id="view-login" class="hidden flex-1 flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-card border border-[#F3D8C5] p-6 sm:p-8 animate-in">
+      <!-- Brand Header -->
+      <div class="flex flex-col items-center text-center mb-7">
+        <div class="w-16 h-16 rounded-2xl bg-[#FFF7F1] border border-[#F3D8C5] flex items-center justify-center p-2 mb-3.5 shadow-xs">
+          <img
+            src="https://seraproduct.com/photo/logo.png"
+            alt="Sera Product Logo"
+            class="max-w-full h-auto max-h-12 object-contain"
+            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+          />
+          <span class="hidden text-lg font-bold text-[#FF6A00]">SP</span>
+        </div>
+        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#FFE8D6] text-[#FF6A00] mb-2">
+          Sera Product • Owner &amp; Admin Panel
+        </span>
+        <h1 class="text-2xl font-bold text-[#171717] tracking-tight">Telegram Notification System</h1>
+        <p class="mt-1 text-sm text-neutral-500">আপনার অনুমোদিত Firebase অ্যাকাউন্ট দিয়ে সাইন ইন করুন</p>
+      </div>
+
+      <!-- Login Error Alert -->
+      <div id="login-error-box" class="hidden mb-5 rounded-xl bg-red-50 border border-red-200 p-3.5 text-sm text-red-700 flex items-start gap-2.5" role="alert">
+        <svg class="w-5 h-5 text-red-500 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+        </svg>
+        <div class="min-w-0 flex-1">
+          <p id="login-error-title" class="font-semibold text-red-800">Login Failed</p>
+          <p id="login-error-message" class="mt-0.5 text-xs text-red-700 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="space-y-4" novalidate>
+        <div>
+          <label for="login-email" class="block text-sm font-semibold text-[#171717] mb-1.5">Email Address</label>
+          <input
+            id="login-email"
+            type="email"
+            autocomplete="email"
+            required
+            placeholder="name@example.com"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50/50 text-sm text-[#171717] placeholder:text-neutral-400 focus:outline-none focus:bg-white focus:border-[#FF6A00] focus:ring-3 focus:ring-[#FF6A00]/15 transition font-inter"
+          />
+        </div>
+
+        <div>
+          <label for="login-password" class="block text-sm font-semibold text-[#171717] mb-1.5">Password</label>
+          <div class="relative">
+            <input
+              id="login-password"
+              type="password"
+              autocomplete="current-password"
+              required
+              placeholder="আপনার পাসওয়ার্ড লিখুন"
+              class="w-full pl-3.5 pr-11 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50/50 text-sm text-[#171717] placeholder:text-neutral-400 focus:outline-none focus:bg-white focus:border-[#FF6A00] focus:ring-3 focus:ring-[#FF6A00]/15 transition font-inter"
+            />
+            <button
+              id="toggle-login-password"
+              type="button"
+              aria-label="Show or hide password"
+              class="absolute inset-y-0 right-0 px-3 flex items-center text-neutral-400 hover:text-[#FF6A00] transition cursor-pointer"
+            >
+              <svg id="login-eye-open" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+              </svg>
+              <svg id="login-eye-closed" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button
+          id="login-submit-btn"
+          type="submit"
+          class="w-full mt-2 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-[#FF6A00] to-[#FF8A00] text-white font-semibold text-sm shadow-brand hover:brightness-105 active:scale-[0.99] transition cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed"
+        >
+          <span id="login-spinner" class="hidden w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+          <span id="login-btn-text">Login to Dashboard</span>
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- STATE: Access Denied / Unauthorized Page -->
+  <section id="view-unauthorized" class="hidden flex-1 flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-lg bg-white rounded-2xl shadow-card border border-red-200 p-6 sm:p-8 text-center animate-in">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-red-50 border border-red-200 flex items-center justify-center text-red-600 mb-4">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
+        </svg>
+      </div>
+      <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700 mb-2">
+        Access Denied
+      </span>
+      <h2 class="text-2xl font-bold text-[#171717]">অনুমতি নেই (Unauthorized)</h2>
+      <p id="unauthorized-reason" class="mt-2 text-sm text-neutral-600 leading-relaxed">
+        আপনার অ্যাকাউন্টটি Sera Product-এর Owner বা Active Admin হিসেবে অনুমোদিত নয়।
+      </p>
+      <div class="mt-4 rounded-xl bg-neutral-50 border border-neutral-200 px-4 py-3 text-left text-xs text-neutral-600 space-y-1">
+        <p><span class="font-semibold text-neutral-800">Signed-in Email:</span> <span id="unauth-email" class="font-inter break-all">-</span></p>
+        <p><span class="font-semibold text-neutral-800">Verification Status:</span> <span id="unauth-status" class="text-red-600 font-medium">Access Denied</span></p>
+      </div>
+      <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <button id="unauth-retry-btn" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-neutral-200 bg-white text-sm font-semibold text-neutral-700 hover:bg-neutral-50 transition cursor-pointer">
+          পুনরায় যাচাই করুন
+        </button>
+        <button id="unauth-logout-btn" type="button" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#FF6A00] text-sm font-semibold text-white hover:bg-[#FF8A00] transition shadow-brand cursor-pointer">
+          Logout &amp; Switch Account
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATE: Main Role-Based Dashboard -->
+  <div id="view-dashboard" class="hidden flex-1 flex flex-col min-h-screen">
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#F3D8C5]">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-[#FFF7F1] border border-[#F3D8C5] flex items-center justify-center p-1.5 shrink-0">
+            <img
+              src="https://seraproduct.com/photo/logo.png"
+              alt="Sera Product Logo"
+              class="max-w-full h-auto max-h-7 object-contain"
+              onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+            />
+            <span class="hidden text-sm font-bold text-[#FF6A00]">SP</span>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-bold text-[#171717] truncate">Telegram Notification System</h1>
+            <p class="text-xs text-neutral-500 truncate">Sera Product Control Panel</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 sm:gap-3 ml-auto">
+          <div class="hidden md:flex flex-col items-end text-right min-w-0">
+            <span id="header-user-email" class="text-xs font-medium text-[#171717] font-inter truncate max-w-[220px]"></span>
+            <span class="text-[11px] text-neutral-500">Authenticated Session</span>
+          </div>
+          <span id="header-role-badge" class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold tracking-wide uppercase bg-[#FFE8D6] text-[#FF6A00] border border-[#FF6A00]/20">
+            ADMIN
+          </span>
+          <button
+            id="logout-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm font-semibold text-neutral-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+            </svg>
+            <span>Logout</span>
+          </button>
+        </div>
+      </div>
+      <!-- Mobile email bar -->
+      <div class="md:hidden border-t border-[#F3D8C5]/60 px-4 py-1.5 bg-[#FFF7F1]/70 flex items-center justify-between text-xs text-neutral-600">
+        <span class="font-medium">Account:</span>
+        <span id="mobile-user-email" class="font-inter truncate max-w-[72%]"></span>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+      <!-- Live System State Pill Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-[#F3D8C5] px-4 py-3 shadow-xs">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span id="state-dot" class="w-2.5 h-2.5 rounded-full bg-[#FF6A00] shrink-0"></span>
+          <span class="text-xs font-semibold text-neutral-500 uppercase tracking-wider">System Status:</span>
+          <span id="system-state-label" class="text-xs sm:text-sm font-semibold text-[#171717] truncate">Loading Configuration...</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-neutral-500 font-inter">Path: <code class="bg-[#FFF7F1] text-[#FF6A00] px-1.5 py-0.5 rounded font-medium">telegrams/notification</code></span>
+          <button id="refresh-config-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 8. TELEGRAM NOTIFICATION WARNING CARD -->
+      <section class="rounded-2xl border border-red-200 bg-gradient-to-br from-orange-50 via-red-50/70 to-amber-50 p-5 sm:p-6 shadow-xs">
+        <div class="flex items-start gap-3.5">
+          <div class="w-10 h-10 rounded-xl bg-red-100 border border-red-200 text-red-600 flex items-center justify-center shrink-0 mt-0.5">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+            </svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <h2 class="text-lg font-bold text-red-900">Telegram Notification বন্ধ হয়ে যেতে পারে!</h2>
+            <p class="mt-1.5 text-sm text-red-800/90 leading-relaxed">
+              এই Telegram Bot Configuration ডিলিট করলে Sera Product-এর বিভিন্ন গুরুত্বপূর্ণ কার্যক্রমের Notification Telegram-এ পাওয়া যাবে না।
+            </p>
+            <ul class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-sm text-red-900/90">
+              <li class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#FF6A00] shrink-0"></span>
+                <span>নতুন Account তৈরি।</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#FF6A00] shrink-0"></span>
+                <span>নতুন Order আসা।</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#FF6A00] shrink-0"></span>
+                <span>User Balance যুক্ত হওয়া।</span>
+              </li>
+              <li class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#FF6A00] shrink-0"></span>
+                <span>Withdraw Request আসা।</span>
+              </li>
+              <li class="flex items-center gap-2 sm:col-span-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#FF6A00] shrink-0"></span>
+                <span>অন্যান্য গুরুত্বপূর্ণ System Activities।</span>
+              </li>
+            </ul>
+
+            <div class="mt-4 pt-3.5 border-t border-red-200/80 space-y-1.5 text-xs sm:text-sm text-red-900 font-medium">
+              <p class="flex items-start gap-2">
+                <span class="text-red-600 font-bold">•</span>
+                <span>Configuration মুছে ফেলার পর কোনো কার্যক্রম সম্পন্ন হলে তার Notification পাওয়া যাবে না।</span>
+              </p>
+              <p class="flex items-start gap-2">
+                <span class="text-red-600 font-bold">•</span>
+                <span>পরে আবার Bot Token এবং Chat ID যুক্ত করলেও আগের কার্যক্রমের Notification স্বয়ংক্রিয়ভাবে ফিরে আসবে না।</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7, 9, 10, 11. TELEGRAM CONFIGURATION SECTION -->
+      <section class="bg-white rounded-2xl shadow-card border border-[#F3D8C5] overflow-hidden">
+        <div class="px-5 sm:px-6 py-4 border-b border-[#F3D8C5]/70 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#FFF7F1] to-white">
+          <div>
+            <h2 class="text-lg font-bold text-[#171717]">Telegram Bot Configuration</h2>
+            <p class="text-xs text-neutral-500">Firestore Document: <span class="font-inter font-medium text-neutral-700">telegrams/notification</span></p>
+          </div>
+          <span id="config-badge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-neutral-100 text-neutral-600">
+            Checking...
+          </span>
+        </div>
+
+        <div class="p-5 sm:p-6">
+          <!-- Loading Skeleton -->
+          <div id="config-loading-skeleton" class="space-y-4">
+            <div class="space-y-2">
+              <div class="h-4 w-40 rounded skeleton"></div>
+              <div class="h-11 w-full rounded-xl skeleton"></div>
+            </div>
+            <div class="space-y-2">
+              <div class="h-4 w-36 rounded skeleton"></div>
+              <div class="h-11 w-full rounded-xl skeleton"></div>
+            </div>
+            <div class="h-10 w-44 rounded-xl skeleton"></div>
+          </div>
+
+          <!-- Network / Permission Error State -->
+          <div id="config-error-state" class="hidden rounded-xl bg-red-50 border border-red-200 p-5 text-center">
+            <p id="config-error-title" class="text-base font-bold text-red-800">Error Loading Configuration</p>
+            <p id="config-error-desc" class="mt-1 text-sm text-red-700"></p>
+            <button id="config-retry-btn" type="button" class="mt-4 px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition cursor-pointer">
+              আবার চেষ্টা করুন
+            </button>
+          </div>
+
+          <!-- Configuration Not Found Empty State (before clicking Add) -->
+          <div id="config-empty-state" class="hidden py-6 text-center max-w-md mx-auto">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-[#FFE8D6] text-[#FF6A00] flex items-center justify-center mb-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+            </div>
+            <h3 class="text-base font-bold text-[#171717]">Configuration পাওয়া যায়নি</h3>
+            <p class="mt-1 text-sm text-neutral-600">
+              বর্তমানে <span class="font-inter font-medium">telegrams/notification</span> ডকুমেন্টে কোনো Telegram Bot Token অথবা Chat ID সংরক্ষিত নেই।
+            </p>
+            <button id="show-add-form-btn" type="button" class="mt-5 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FF6A00] to-[#FF8A00] text-white text-sm font-semibold shadow-brand hover:brightness-105 transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              <span>Add Telegram Configuration</span>
+            </button>
+          </div>
+
+          <!-- Configuration Form (Add & Update) -->
+          <form id="config-form" class="hidden space-y-5 animate-in" novalidate>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <!-- TELEGRAM_BOT_TOKEN -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="bot-token-input" class="block text-sm font-semibold text-[#171717]">
+                    Telegram Bot Token <span class="text-red-500">*</span>
+                  </label>
+                  <span class="text-[11px] font-inter font-medium text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded">String</span>
+                </div>
+                <div class="relative">
+                  <input
+                    id="bot-token-input"
+                    type="password"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="1234567890:ABCdefGHIjklMNOpqrsTUVwxyz"
+                    class="w-full pl-3.5 pr-11 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50/60 text-sm text-[#171717] font-inter placeholder:text-neutral-400 focus:outline-none focus:bg-white focus:border-[#FF6A00] focus:ring-3 focus:ring-[#FF6A00]/15 transition"
+                  />
+                  <button
+                    id="toggle-token-visibility"
+                    type="button"
+                    aria-label="Toggle Bot Token visibility"
+                    class="absolute inset-y-0 right-0 px-3 flex items-center text-neutral-400 hover:text-[#FF6A00] transition cursor-pointer"
+                  >
+                    <svg id="token-eye-open" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                    </svg>
+                    <svg id="token-eye-closed" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                    </svg>
+                  </button>
+                </div>
+                <p class="mt-1.5 text-xs text-neutral-500">সুরক্ষার জন্য টোকেনটি ডিফল্টভাবে গোপন রাখা হয়েছে।</p>
+              </div>
+
+              <!-- TELEGRAM_CHAT_ID -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="chat-id-input" class="block text-sm font-semibold text-[#171717]">
+                    Telegram Chat ID <span class="text-red-500">*</span>
+                  </label>
+                  <span class="text-[11px] font-inter font-medium text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded">Number</span>
+                </div>
+                <input
+                  id="chat-id-input"
+                  type="number"
+                  step="1"
+                  autocomplete="off"
+                  placeholder="-1001234567890"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50/60 text-sm text-[#171717] font-inter placeholder:text-neutral-400 focus:outline-none focus:bg-white focus:border-[#FF6A00] focus:ring-3 focus:ring-[#FF6A00]/15 transition"
+                />
+                <p class="mt-1.5 text-xs text-neutral-500">Group বা Channel-এর ক্ষেত্রে মাইনাস (-) সহ পূর্ণ সংখ্যা দিন।</p>
+              </div>
+            </div>
+
+            <!-- Inline Validation Error -->
+            <div id="form-validation-error" class="hidden rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs sm:text-sm text-red-700 font-medium"></div>
+
+            <!-- Action Buttons -->
+            <div class="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                  id="save-config-btn"
+                  type="submit"
+                  class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FF6A00] to-[#FF8A00] text-white text-sm font-semibold shadow-brand hover:brightness-105 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <span id="save-btn-spinner" class="hidden w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+                  <span id="save-btn-label">Save Configuration</span>
+                </button>
+
+                <button
+                  id="cancel-add-btn"
+                  type="button"
+                  class="hidden px-4 py-2.5 rounded-xl border border-neutral-200 bg-white text-sm font-semibold text-neutral-700 hover:bg-neutral-50 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+
+              <button
+                id="delete-config-btn"
+                type="button"
+                class="hidden inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-red-200 bg-red-50 text-sm font-semibold text-red-700 hover:bg-red-100 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                </svg>
+                <span>Delete Configuration</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 12. NOTIFICATION SYSTEM EXPLANATION CARD -->
+      <section class="bg-white rounded-2xl shadow-card border border-[#F3D8C5] p-5 sm:p-6">
+        <div class="flex items-start gap-3.5">
+          <div class="w-10 h-10 rounded-xl bg-[#FFE8D6] text-[#FF6A00] flex items-center justify-center shrink-0 mt-0.5">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
+            </svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <h2 class="text-lg font-bold text-[#171717]">How Telegram Notification Works</h2>
+            <p class="mt-1.5 text-sm text-neutral-600 leading-relaxed">
+              Sera Product-এর বিভিন্ন System Activities থেকে Telegram Notification পাঠানোর জন্য এই Configuration ব্যবহার করা হয়।
+            </p>
+            <p class="mt-1 text-sm text-neutral-600 leading-relaxed">
+              এই Panel শুধুমাত্র Telegram Bot Token এবং Chat ID পরিচালনা করবে।
+            </p>
+            <div class="mt-3.5 rounded-xl bg-[#FFF7F1] border border-[#F3D8C5] p-3.5 text-xs sm:text-sm text-neutral-700 leading-relaxed">
+              <span class="font-semibold text-[#171717]">গুরুত্বপূর্ণ নোট:</span> এখানে Configuration Save করার অর্থ হলো ডাটাবেসে Bot Token ও Chat ID সংরক্ষণ করা। প্রতিটি ইভেন্টে (Account Creation, Order, Balance, Withdraw) বাস্তবসম্মত Notification পেতে আপনার ব্যাকএন্ড/ক্লাউড ফাংশন বা ইভেন্ট হ্যান্ডলারে Telegram Integration যুক্ত থাকতে হবে।
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-[#F3D8C5]/70 bg-white/60 py-4 px-4 text-center text-xs text-neutral-500">
+      Sera Product • Telegram Notification Management Panel
+    </footer>
+  </div>
+
+  <!-- Firebase Modular SDK v10.8.0 -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      signOut
+    } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      deleteField
+    } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+
+    const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBRSt2aoSJ-lumYAWGAXE6ncui7__TqJ4E",
+  authDomain: "sera-product.firebaseapp.com",
+  projectId: "sera-product",
+  storageBucket: "sera-product.firebasestorage.app",
+  messagingSenderId: "516762224598",
+  appId: "1:516762224598:web:b6a571f355a8a4a97c0677",
+  measurementId: "G-RLMWH43FXX"
+};
+
+    const OWNER_EMAILS = new Set([
+      'nazrulislam887441234@gmail.com',
+      'support.seraproduct@gmail.com'
+    ]);
+
+    const TELEGRAM_COLLECTION = 'telegrams';
+    const TELEGRAM_DOC_ID = 'notification';
+
+    // =========================================================================
+    // 3. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      appState: 'Checking Authentication',
+      user: null,
+      role: null, // 'OWNER' | 'ADMIN' | null
+      hasConfig: false,
+      isAddingNew: false,
+      isBusy: false
+    };
+
+    // =========================================================================
+    // 4. DOM ELEMENTS
+    // =========================================================================
+    const el = {
+      configWarningBanner: document.getElementById('config-warning-banner'),
+      viewAuthLoading: document.getElementById('view-auth-loading'),
+      authLoadingText: document.getElementById('auth-loading-text'),
+      viewLogin: document.getElementById('view-login'),
+      viewUnauthorized: document.getElementById('view-unauthorized'),
+      viewDashboard: document.getElementById('view-dashboard'),
+
+      loginForm: document.getElementById('login-form'),
+      loginEmail: document.getElementById('login-email'),
+      loginPassword: document.getElementById('login-password'),
+      toggleLoginPassword: document.getElementById('toggle-login-password'),
+      loginEyeOpen: document.getElementById('login-eye-open'),
+      loginEyeClosed: document.getElementById('login-eye-closed'),
+      loginErrorBox: document.getElementById('login-error-box'),
+      loginErrorTitle: document.getElementById('login-error-title'),
+      loginErrorMessage: document.getElementById('login-error-message'),
+      loginSubmitBtn: document.getElementById('login-submit-btn'),
+      loginSpinner: document.getElementById('login-spinner'),
+      loginBtnText: document.getElementById('login-btn-text'),
+
+      unauthEmail: document.getElementById('unauth-email'),
+      unauthStatus: document.getElementById('unauth-status'),
+      unauthorizedReason: document.getElementById('unauthorized-reason'),
+      unauthRetryBtn: document.getElementById('unauth-retry-btn'),
+      unauthLogoutBtn: document.getElementById('unauth-logout-btn'),
+
+      headerUserEmail: document.getElementById('header-user-email'),
+      mobileUserEmail: document.getElementById('mobile-user-email'),
+      headerRoleBadge: document.getElementById('header-role-badge'),
+      logoutBtn: document.getElementById('logout-btn'),
+
+      stateDot: document.getElementById('state-dot'),
+      systemStateLabel: document.getElementById('system-state-label'),
+      refreshConfigBtn: document.getElementById('refresh-config-btn'),
+      configBadge: document.getElementById('config-badge'),
+
+      configLoadingSkeleton: document.getElementById('config-loading-skeleton'),
+      configErrorState: document.getElementById('config-error-state'),
+      configErrorTitle: document.getElementById('config-error-title'),
+      configErrorDesc: document.getElementById('config-error-desc'),
+      configRetryBtn: document.getElementById('config-retry-btn'),
+      configEmptyState: document.getElementById('config-empty-state'),
+      showAddFormBtn: document.getElementById('show-add-form-btn'),
+
+      configForm: document.getElementById('config-form'),
+      botTokenInput: document.getElementById('bot-token-input'),
+      toggleTokenVisibility: document.getElementById('toggle-token-visibility'),
+      tokenEyeOpen: document.getElementById('token-eye-open'),
+      tokenEyeClosed: document.getElementById('token-eye-closed'),
+      chatIdInput: document.getElementById('chat-id-input'),
+      formValidationError: document.getElementById('form-validation-error'),
+      saveConfigBtn: document.getElementById('save-config-btn'),
+      saveBtnSpinner: document.getElementById('save-btn-spinner'),
+      saveBtnLabel: document.getElementById('save-btn-label'),
+      cancelAddBtn: document.getElementById('cancel-add-btn'),
+      deleteConfigBtn: document.getElementById('delete-config-btn'),
+
+      deleteModal: document.getElementById('delete-modal'),
+      modalCancelBtn: document.getElementById('modal-cancel-btn'),
+      modalConfirmDeleteBtn: document.getElementById('modal-confirm-delete-btn'),
+      modalDeleteSpinner: document.getElementById('modal-delete-spinner'),
+      modalDeleteLabel: document.getElementById('modal-delete-label'),
+
+      toastContainer: document.getElementById('toast-container')
+    };
+
+    // =========================================================================
+    // 5. FIREBASE INITIALIZATION
+    // =========================================================================
+    const isFirebaseConfigured =
+      FIREBASE_CONFIG.apiKey &&
+      !FIREBASE_CONFIG.apiKey.startsWith('YOUR_') &&
+      FIREBASE_CONFIG.projectId &&
+      !FIREBASE_CONFIG.projectId.startsWith('YOUR_');
+
+    if (!isFirebaseConfigured) {
+      el.configWarningBanner.classList.remove('hidden');
+    }
+
+    let app = null;
+    let auth = null;
+    let db = null;
+
+    try {
+      app = initializeApp(FIREBASE_CONFIG);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    } catch (initErr) {
+      showToast('error', 'Firebase Initialization Failed', 'Firebase configuration সঠিকভাবে সেট করা আছে কিনা যাচাই করুন।');
+    }
+
+    // =========================================================================
+    // 6. UI HELPERS (Toasts, Views, States)
+    // =========================================================================
+    function showToast(type, title, message = '') {
+      const palette = {
+        success: {
+          wrap: 'bg-white border-emerald-200 text-emerald-900',
+          bar: 'bg-emerald-500',
+          icon: 'text-emerald-600'
+        },
+        warning: {
+          wrap: 'bg-white border-amber-200 text-amber-950',
+          bar: 'bg-[#FF6A00]',
+          icon: 'text-[#FF6A00]'
+        },
+        error: {
+          wrap: 'bg-white border-red-200 text-red-950',
+          bar: 'bg-red-600',
+          icon: 'text-red-600'
+        },
+        info: {
+          wrap: 'bg-white border-[#F3D8C5] text-[#171717]',
+          bar: 'bg-[#FF8A00]',
+          icon: 'text-[#FF6A00]'
+        }
+      };
+
+      const style = palette[type] || palette.info;
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto relative overflow-hidden rounded-xl border shadow-lg p-3.5 pr-9 toast-enter ${style.wrap}`;
+      toast.setAttribute('role', 'status');
+
+      const bar = document.createElement('div');
+      bar.className = `absolute left-0 top-0 bottom-0 w-1 ${style.bar}`;
+      toast.appendChild(bar);
+
+      const content = document.createElement('div');
+      content.className = 'pl-2';
+      const heading = document.createElement('p');
+      heading.className = 'text-sm font-bold leading-snug';
+      heading.textContent = title;
+      content.appendChild(heading);
+
+      if (message) {
+        const desc = document.createElement('p');
+        desc.className = 'mt-0.5 text-xs opacity-85 leading-relaxed';
+        desc.textContent = message;
+        content.appendChild(desc);
+      }
+      toast.appendChild(content);
+
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.ariaLabel = 'Close notification';
+      closeBtn.className = 'absolute top-2.5 right-2.5 text-neutral-400 hover:text-neutral-700 p-1 cursor-pointer';
+      closeBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>';
+      closeBtn.addEventListener('click', () => toast.remove());
+      toast.appendChild(closeBtn);
+
+      el.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        if (toast.parentNode) toast.remove();
+      }, 4500);
+    }
+
+    function setSystemState(label, dotColor = 'bg-[#FF6A00]') {
+      state.appState = label;
+      el.systemStateLabel.textContent = label;
+      el.stateDot.className = `w-2.5 h-2.5 rounded-full shrink-0 ${dotColor}`;
+    }
+
+    function showScreen(screen) {
+      el.viewAuthLoading.classList.add('hidden');
+      el.viewLogin.classList.add('hidden');
+      el.viewUnauthorized.classList.add('hidden');
+      el.viewDashboard.classList.add('hidden');
+
+      if (screen === 'loading') el.viewAuthLoading.classList.remove('hidden');
+      if (screen === 'login') el.viewLogin.classList.remove('hidden');
+      if (screen === 'unauthorized') el.viewUnauthorized.classList.remove('hidden');
+      if (screen === 'dashboard') el.viewDashboard.classList.remove('hidden');
+    }
+
+    function resetDashboardState() {
+      state.user = null;
+      state.role = null;
+      state.hasConfig = false;
+      state.isAddingNew = false;
+      state.isBusy = false;
+
+      el.headerUserEmail.textContent = '';
+      el.mobileUserEmail.textContent = '';
+      el.botTokenInput.value = '';
+      el.botTokenInput.type = 'password';
+      el.tokenEyeOpen.classList.remove('hidden');
+      el.tokenEyeClosed.classList.add('hidden');
+      el.chatIdInput.value = '';
+      el.formValidationError.classList.add('hidden');
+      el.formValidationError.textContent = '';
+      el.configForm.classList.add('hidden');
+      el.configEmptyState.classList.add('hidden');
+      el.configErrorState.classList.add('hidden');
+      el.configLoadingSkeleton.classList.remove('hidden');
+      el.deleteModal.classList.add('hidden');
+      el.deleteModal.classList.remove('flex');
+    }
+
+    function isNetworkError(err) {
+      const code = err?.code || '';
+      return (
+        code === 'auth/network-request-failed' ||
+        code === 'unavailable' ||
+        !navigator.onLine
+      );
+    }
+
+    function getFriendlyAuthError(err) {
+      if (isNetworkError(err)) {
+        return {
+          title: 'Network Error',
+          message: 'ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'
+        };
+      }
+      switch (err?.code) {
+        case 'auth/invalid-email':
+          return { title: 'Login Failed', message: 'অনুগ্রহ করে সঠিক Email ঠিকানা লিখুন।' };
+        case 'auth/user-disabled':
+          return { title: 'Login Failed', message: 'এই অ্যাকাউন্টটি নিষ্ক্রিয় করা হয়েছে।' };
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+        case 'auth/invalid-credential':
+          return { title: 'Login Failed', message: 'Email অথবা Password সঠিক নয়।' };
+        case 'auth/too-many-requests':
+          return { title: 'Login Failed', message: 'অতিরিক্ত চেষ্টার কারণে সাময়িকভাবে ব্লক করা হয়েছে। কিছুক্ষণ পর চেষ্টা করুন।' };
+        case 'auth/invalid-api-key':
+          return { title: 'Configuration Error', message: 'Firebase API Key সঠিক নয়। কোডের FIREBASE_CONFIG যাচাই করুন।' };
+        default:
+          return { title: 'Login Failed', message: err?.message || 'লগইন সম্পন্ন করা যায়নি।' };
+      }
+    }
+
+    // =========================================================================
+    // 7. ROLE VERIFICATION (OWNER & ADMIN)
+    // =========================================================================
+    async function verifyUserRole(user) {
+      setSystemState('Checking User Role', 'bg-[#FF8A00]');
+      el.authLoadingText.textContent = 'Checking User Role...';
+
+      const normalizedEmail = (user.email || '').trim().toLowerCase();
+
+      // 4. OWNER ACCESS SYSTEM:
+      // Match auth.currentUser.email directly; do NOT check admins collection or active field.
+      if (OWNER_EMAILS.has(normalizedEmail)) {
+        return { authorized: true, role: 'OWNER' };
+      }
+
+      // 5. ADMIN ACCESS SYSTEM:
+      // Check Firestore admins/{uid} with active === true
+      try {
+        const adminRef = doc(db, 'admins', user.uid);
+        const adminSnap = await getDoc(adminRef);
+
+        if (!adminSnap.exists()) {
+          return {
+            authorized: false,
+            reason: 'আপনার UID-এর জন্য admins কালেকশনে কোনো অনুমোদিত রেকর্ড পাওয়া যায়নি।'
+          };
+        }
+
+        const adminData = adminSnap.data();
+        if (adminData?.active !== true) {
+          return {
+            authorized: false,
+            reason: 'আপনার Admin অ্যাকাউন্টটি বর্তমানে active নয় (active: true প্রয়োজন)।'
+          };
+        }
+
+        return { authorized: true, role: 'ADMIN' };
+      } catch (err) {
+        if (isNetworkError(err)) {
+          return {
+            authorized: false,
+            networkError: true,
+            reason: 'নেটওয়ার্ক সমস্যার কারণে Role যাচাই করা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'
+          };
+        }
+        if (err?.code === 'permission-denied') {
+          return {
+            authorized: false,
+            reason: 'Firestore Security Rules অনুযায়ী আপনার Admin রেকর্ড পড়ার অনুমতি নেই।'
+          };
+        }
+        return {
+          authorized: false,
+          reason: 'Role যাচাই করার সময় একটি ত্রুটি ঘটেছে।'
+        };
+      }
+    }
+
+    // =========================================================================
+    // 8. FIRESTORE TELEGRAM CONFIGURATION CRUD
+    // =========================================================================
+    function showConfigPanelState(panelState) {
+      el.configLoadingSkeleton.classList.add('hidden');
+      el.configErrorState.classList.add('hidden');
+      el.configEmptyState.classList.add('hidden');
+      el.configForm.classList.add('hidden');
+
+      if (panelState === 'loading') {
+        el.configLoadingSkeleton.classList.remove('hidden');
+      } else if (panelState === 'error') {
+        el.configErrorState.classList.remove('hidden');
+      } else if (panelState === 'empty') {
+        el.configEmptyState.classList.remove('hidden');
+      } else if (panelState === 'form') {
+        el.configForm.classList.remove('hidden');
+      }
+    }
+
+    async function loadTelegramConfiguration() {
+      if (!auth?.currentUser || !state.role) return;
+
+      setSystemState('Loading Configuration', 'bg-[#FF8A00]');
+      el.configBadge.textContent = 'Loading...';
+      el.configBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+      showConfigPanelState('loading');
+
+      try {
+        const docRef = doc(db, TELEGRAM_COLLECTION, TELEGRAM_DOC_ID);
+        const snap = await getDoc(docRef);
+
+        if (!snap.exists()) {
+          handleConfigNotFound();
+          return;
+        }
+
+        const data = snap.data() || {};
+        const token = typeof data.TELEGRAM_BOT_TOKEN === 'string' ? data.TELEGRAM_BOT_TOKEN.trim() : '';
+        const hasValidChatId = typeof data.TELEGRAM_CHAT_ID === 'number' && Number.isFinite(data.TELEGRAM_CHAT_ID);
+
+        if (!token && !hasValidChatId) {
+          handleConfigNotFound();
+          return;
+        }
+
+        // Configuration Found
+        state.hasConfig = true;
+        state.isAddingNew = false;
+
+        el.botTokenInput.value = token;
+        el.botTokenInput.type = 'password';
+        el.tokenEyeOpen.classList.remove('hidden');
+        el.tokenEyeClosed.classList.add('hidden');
+        el.chatIdInput.value = hasValidChatId ? String(data.TELEGRAM_CHAT_ID) : '';
+
+        el.saveBtnLabel.textContent = 'Update Configuration';
+        el.cancelAddBtn.classList.add('hidden');
+        el.deleteConfigBtn.classList.remove('hidden');
+
+        el.configBadge.textContent = 'Configured';
+        el.configBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+        setSystemState('Configuration Found', 'bg-emerald-500');
+        showConfigPanelState('form');
+      } catch (err) {
+        if (isNetworkError(err)) {
+          setSystemState('Network Error', 'bg-red-500');
+          el.configBadge.textContent = 'Network Error';
+          el.configBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700';
+          el.configErrorTitle.textContent = 'Network Error';
+          el.configErrorDesc.textContent = 'ইন্টারনেট সংযোগ বিচ্ছিন্ন থাকায় Configuration লোড করা যায়নি।';
+          showToast('error', 'Network Error', 'Configuration লোড করতে সমস্যা হয়েছে।');
+        } else if (err?.code === 'permission-denied') {
+          setSystemState('Access Denied', 'bg-red-500');
+          el.configBadge.textContent = 'Permission Denied';
+          el.configBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700';
+          el.configErrorTitle.textContent = 'Permission Denied';
+          el.configErrorDesc.textContent = 'Firestore Security Rules অনুযায়ী আপনার এই Configuration দেখার অনুমতি নেই।';
+          showToast('error', 'Permission Denied', 'Firestore অনুমতি প্রত্যাখ্যান করা হয়েছে।');
+        } else {
+          setSystemState('Error Loading Configuration', 'bg-red-500');
+          el.configBadge.textContent = 'Error';
+          el.configBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700';
+          el.configErrorTitle.textContent = 'Error Loading Configuration';
+          el.configErrorDesc.textContent = err?.message || 'অপ্রত্যাশিত ত্রুটি ঘটেছে।';
+          showToast('error', 'Load Failed', 'Configuration লোড করা যায়নি।');
+        }
+        showConfigPanelState('error');
+      }
+    }
+
+    function handleConfigNotFound() {
+      state.hasConfig = false;
+      state.isAddingNew = false;
+
+      el.botTokenInput.value = '';
+      el.chatIdInput.value = '';
+      el.formValidationError.classList.add('hidden');
+      el.deleteConfigBtn.classList.add('hidden');
+
+      el.configBadge.textContent = 'Not Configured';
+      el.configBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-neutral-100 text-neutral-700';
+      setSystemState('Configuration Not Found', 'bg-amber-500');
+      showConfigPanelState('empty');
+    }
+
+    function setFormBusy(busy, labelText) {
+      state.isBusy = busy;
+      el.saveConfigBtn.disabled = busy;
+      el.deleteConfigBtn.disabled = busy;
+      el.botTokenInput.disabled = busy;
+      el.chatIdInput.disabled = busy;
+      if (busy) {
+        el.saveBtnSpinner.classList.remove('hidden');
+        el.saveBtnLabel.textContent = labelText;
+      } else {
+        el.saveBtnSpinner.classList.add('hidden');
+        el.saveBtnLabel.textContent = state.hasConfig ? 'Update Configuration' : 'Save Configuration';
+      }
+    }
+
+    async function handleSaveOrUpdateConfig(event) {
+      event.preventDefault();
+      if (state.isBusy || !auth?.currentUser || !state.role) return;
+
+      el.formValidationError.classList.add('hidden');
+      el.formValidationError.textContent = '';
+
+      const rawToken = el.botTokenInput.value.trim();
+      const rawChatId = el.chatIdInput.value.trim();
+
+      if (!rawToken) {
+        el.formValidationError.textContent = 'Telegram Bot Token খালি রাখা যাবে না।';
+        el.formValidationError.classList.remove('hidden');
+        el.botTokenInput.focus();
+        return;
+      }
+
+      if (!rawChatId) {
+        el.formValidationError.textContent = 'Telegram Chat ID খালি রাখা যাবে না।';
+        el.formValidationError.classList.remove('hidden');
+        el.chatIdInput.focus();
+        return;
+      }
+
+      const parsedChatId = Number(rawChatId);
+      if (!Number.isFinite(parsedChatId) || !Number.isInteger(parsedChatId)) {
+        el.formValidationError.textContent = 'Telegram Chat ID অবশ্যই একটি বৈধ পূর্ণ সংখ্যা (Number) হতে হবে।';
+        el.formValidationError.classList.remove('hidden');
+        el.chatIdInput.focus();
+        return;
+      }
+
+      const isUpdating = state.hasConfig;
+      const actionLabel = isUpdating ? 'Updating Configuration' : 'Saving Configuration';
+      setSystemState(actionLabel, 'bg-[#FF6A00]');
+      setFormBusy(true, isUpdating ? 'Updating...' : 'Saving...');
+
+      try {
+        const docRef = doc(db, TELEGRAM_COLLECTION, TELEGRAM_DOC_ID);
+        // Merge preserves any other existing fields in telegrams/notification
+        await setDoc(
+          docRef,
+          {
+            TELEGRAM_BOT_TOKEN: String(rawToken),
+            TELEGRAM_CHAT_ID: parsedChatId
+          },
+          { merge: true }
+        );
+
+        state.hasConfig = true;
+        state.isAddingNew = false;
+        el.cancelAddBtn.classList.add('hidden');
+        el.deleteConfigBtn.classList.remove('hidden');
+        el.configBadge.textContent = 'Configured';
+        el.configBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+        setSystemState('Configuration Found', 'bg-emerald-500');
+
+        showToast(
+          'success',
+          isUpdating ? 'Configuration Updated' : 'Configuration Saved',
+          isUpdating
+            ? 'Telegram Bot Configuration সফলভাবে আপডেট করা হয়েছে।'
+            : 'Telegram Bot Configuration সফলভাবে সংরক্ষণ করা হয়েছে।'
+        );
+      } catch (err) {
+        if (isNetworkError(err)) {
+          setSystemState('Network Error', 'bg-red-500');
+          showToast('error', 'Network Error', 'সংযোগ সমস্যার কারণে সেভ করা যায়নি।');
+        } else if (err?.code === 'permission-denied') {
+          setSystemState('Access Denied', 'bg-red-500');
+          showToast('error', 'Permission Denied', 'আপনার Configuration পরিবর্তন করার অনুমতি নেই।');
+        } else {
+          setSystemState(isUpdating ? 'Update Failed' : 'Save Failed', 'bg-red-500');
+          showToast('error', 'Operation Failed', err?.message || 'Configuration সংরক্ষণ করা যায়নি।');
+        }
+      } finally {
+        setFormBusy(false);
+      }
+    }
+
+    function openDeleteModal() {
+      if (!state.hasConfig || state.isBusy) return;
+      el.deleteModal.classList.remove('hidden');
+      el.deleteModal.classList.add('flex');
+    }
+
+    function closeDeleteModal() {
+      if (state.isBusy) return;
+      el.deleteModal.classList.add('hidden');
+      el.deleteModal.classList.remove('flex');
+    }
+
+    async function handleConfirmDelete() {
+      if (state.isBusy || !auth?.currentUser || !state.role) return;
+
+      state.isBusy = true;
+      el.modalConfirmDeleteBtn.disabled = true;
+      el.modalCancelBtn.disabled = true;
+      el.modalDeleteSpinner.classList.remove('hidden');
+      el.modalDeleteLabel.textContent = 'Deleting...';
+      setSystemState('Deleting Configuration', 'bg-red-500');
+
+      try {
+        const docRef = doc(db, TELEGRAM_COLLECTION, TELEGRAM_DOC_ID);
+        // Remove ONLY the two Telegram fields; do NOT delete the whole document
+        await updateDoc(docRef, {
+          TELEGRAM_BOT_TOKEN: deleteField(),
+          TELEGRAM_CHAT_ID: deleteField()
+        });
+
+        state.isBusy = false;
+        closeDeleteModal();
+        handleConfigNotFound();
+
+        showToast(
+          'warning',
+          'Configuration Deleted',
+          'Telegram Bot Token এবং Chat ID মুছে ফেলা হয়েছে। এখন থেকে Telegram Notification বন্ধ থাকবে।'
+        );
+      } catch (err) {
+        if (isNetworkError(err)) {
+          setSystemState('Network Error', 'bg-red-500');
+          showToast('error', 'Network Error', 'নেটওয়ার্ক সমস্যার কারণে ডিলিট করা যায়নি।');
+        } else if (err?.code === 'permission-denied') {
+          setSystemState('Access Denied', 'bg-red-500');
+          showToast('error', 'Permission Denied', 'Configuration ডিলিট করার অনুমতি নেই।');
+        } else {
+          setSystemState('Delete Failed', 'bg-red-500');
+          showToast('error', 'Delete Failed', err?.message || 'Configuration ডিলিট করা যায়নি।');
+        }
+      } finally {
+        state.isBusy = false;
+        el.modalConfirmDeleteBtn.disabled = false;
+        el.modalCancelBtn.disabled = false;
+        el.modalDeleteSpinner.classList.add('hidden');
+        el.modalDeleteLabel.textContent = 'Confirm Delete';
+      }
+    }
+
+    // =========================================================================
+    // 9. EVENT LISTENERS
+    // =========================================================================
+    el.toggleLoginPassword.addEventListener('click', () => {
+      const isHidden = el.loginPassword.type === 'password';
+      el.loginPassword.type = isHidden ? 'text' : 'password';
+      el.loginEyeOpen.classList.toggle('hidden', isHidden);
+      el.loginEyeClosed.classList.toggle('hidden', !isHidden);
+    });
+
+    el.toggleTokenVisibility.addEventListener('click', () => {
+      const isHidden = el.botTokenInput.type === 'password';
+      el.botTokenInput.type = isHidden ? 'text' : 'password';
+      el.tokenEyeOpen.classList.toggle('hidden', isHidden);
+      el.tokenEyeClosed.classList.toggle('hidden', !isHidden);
+    });
+
+    el.loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!auth) {
+        showToast('error', 'Firebase Not Ready', 'Firebase সঠিকভাবে কনফিগার করা হয়নি।');
+        return;
+      }
+
+      const email = el.loginEmail.value.trim();
+      const password = el.loginPassword.value;
+
+      el.loginErrorBox.classList.add('hidden');
+
+      if (!email || !password) {
+        el.loginErrorTitle.textContent = 'Login Failed';
+        el.loginErrorMessage.textContent = 'অনুগ্রহ করে Email এবং Password উভয়ই লিখুন।';
+        el.loginErrorBox.classList.remove('hidden');
+        return;
+      }
+
+      el.loginSubmitBtn.disabled = true;
+      el.loginSpinner.classList.remove('hidden');
+      el.loginBtnText.textContent = 'Signing in...';
+
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        el.loginPassword.value = '';
+      } catch (err) {
+        const info = getFriendlyAuthError(err);
+        el.loginErrorTitle.textContent = info.title;
+        el.loginErrorMessage.textContent = info.message;
+        el.loginErrorBox.classList.remove('hidden');
+        setSystemState(info.title, 'bg-red-500');
+        showToast('error', info.title, info.message);
+      } finally {
+        el.loginSubmitBtn.disabled = false;
+        el.loginSpinner.classList.add('hidden');
+        el.loginBtnText.textContent = 'Login to Dashboard';
+      }
+    });
+
+    async function handleLogout() {
+      if (!auth) return;
+      try {
+        resetDashboardState();
+        await signOut(auth);
+        showToast('info', 'Logged Out', 'আপনি সফলভাবে লগআউট করেছেন।');
+      } catch (err) {
+        showToast('error', 'Logout Error', 'লগআউট করতে সমস্যা হয়েছে।');
+      }
+    }
+
+    el.logoutBtn.addEventListener('click', handleLogout);
+    el.unauthLogoutBtn.addEventListener('click', handleLogout);
+
+    el.unauthRetryBtn.addEventListener('click', async () => {
+      if (!auth?.currentUser) return;
+      showScreen('loading');
+      await processAuthenticatedUser(auth.currentUser);
+    });
+
+    el.refreshConfigBtn.addEventListener('click', () => {
+      loadTelegramConfiguration();
+    });
+
+    el.configRetryBtn.addEventListener('click', () => {
+      loadTelegramConfiguration();
+    });
+
+    el.showAddFormBtn.addEventListener('click', () => {
+      state.isAddingNew = true;
+      el.botTokenInput.value = '';
+      el.chatIdInput.value = '';
+      el.formValidationError.classList.add('hidden');
+      el.saveBtnLabel.textContent = 'Save Configuration';
+      el.cancelAddBtn.classList.remove('hidden');
+      el.deleteConfigBtn.classList.add('hidden');
+      showConfigPanelState('form');
+      el.botTokenInput.focus();
+    });
+
+    el.cancelAddBtn.addEventListener('click', () => {
+      state.isAddingNew = false;
+      el.botTokenInput.value = '';
+      el.chatIdInput.value = '';
+      el.formValidationError.classList.add('hidden');
+      showConfigPanelState('empty');
+    });
+
+    el.configForm.addEventListener('submit', handleSaveOrUpdateConfig);
+    el.deleteConfigBtn.addEventListener('click', openDeleteModal);
+    el.modalCancelBtn.addEventListener('click', closeDeleteModal);
+    el.modalConfirmDeleteBtn.addEventListener('click', handleConfirmDelete);
+
+    el.deleteModal.addEventListener('click', (e) => {
+      if (e.target === el.deleteModal) closeDeleteModal();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !el.deleteModal.classList.contains('hidden')) {
+        closeDeleteModal();
+      }
+    });
+
+    // =========================================================================
+    // 10. AUTH STATE OBSERVER
+    // =========================================================================
+    async function processAuthenticatedUser(user) {
+      state.user = user;
+      const verification = await verifyUserRole(user);
+
+      if (!verification.authorized) {
+        state.role = null;
+        el.unauthEmail.textContent = user.email || user.uid;
+        el.unauthStatus.textContent = verification.networkError ? 'Network Error' : 'Access Denied';
+        el.unauthorizedReason.textContent = verification.reason;
+        setSystemState(verification.networkError ? 'Network Error' : 'Access Denied', 'bg-red-500');
+        showScreen('unauthorized');
+        showToast(
+          'error',
+          verification.networkError ? 'Network Error' : 'Access Denied',
+          verification.reason
+        );
+        return;
+      }
+
+      state.role = verification.role;
+      el.headerUserEmail.textContent = user.email || '';
+      el.mobileUserEmail.textContent = user.email || '';
+      el.headerRoleBadge.textContent = verification.role;
+
+      if (verification.role === 'OWNER') {
+        el.headerRoleBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold tracking-wide uppercase bg-gradient-to-r from-[#FF6A00] to-[#FF8A00] text-white shadow-xs';
+      } else {
+        el.headerRoleBadge.className = 'inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold tracking-wide uppercase bg-[#FFE8D6] text-[#FF6A00] border border-[#FF6A00]/20';
+      }
+
+      showScreen('dashboard');
+      await loadTelegramConfiguration();
+    }
+
+    if (auth && isFirebaseConfigured) {
+      setSystemState('Checking Authentication', 'bg-[#FF8A00]');
+      el.authLoadingText.textContent = 'Checking Authentication...';
+      showScreen('loading');
+
+      onAuthStateChanged(auth, async (user) => {
+        if (!user) {
+          resetDashboardState();
+          setSystemState('Authentication Required', 'bg-neutral-400');
+          showScreen('login');
+          return;
+        }
+        await processAuthenticatedUser(user);
+      });
+    } else {
+      resetDashboardState();
+      setSystemState('Authentication Required', 'bg-neutral-400');
+      showScreen('login');
+    }
+  </script>
+</body>
+</html>
